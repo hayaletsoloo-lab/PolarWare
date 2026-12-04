@@ -247,10 +247,8 @@ public class Aura extends Module {
         swingHand();
         hitTicks = getHitTicks();
         if (prevSlot != -1)
-            InventoryUtility.switchTo(prevSlot);
-    }
-
-    private boolean @NotNull [] preAttack() {
+            InventoryUtility.switchTo(prevSlot)
+                
     private boolean @NotNull [] preAttack() {
     boolean blocking = mc.player.isUsingItem() && mc.player.getActiveItem().getItem().getUseAction(mc.player.getActiveItem()) == BLOCK;
     if (blocking && unpressShield.getValue())
