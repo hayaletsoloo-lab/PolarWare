@@ -247,7 +247,7 @@ public class Aura extends Module {
         swingHand();
         hitTicks = getHitTicks();
         if (prevSlot != -1)
-            InventoryUtility.switchTo(prevSlot)
+            InventoryUtility.switchTo(prevSlot);
                 }
     
     private boolean @NotNull [] preAttack() {
