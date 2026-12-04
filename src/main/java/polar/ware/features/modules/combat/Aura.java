@@ -251,29 +251,27 @@ public class Aura extends Module {
     }
 
     private boolean @NotNull [] preAttack() {
-        boolean blocking = mc.player.isUsingItem() && mc.player.getActiveItem().getItem().getUseAction(mc.player.getActiveItem()) == BLOCK;
-        if (blocking && unpressShield.getValue())
-            sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
+    private boolean @NotNull [] preAttack() {
+    boolean blocking = mc.player.isUsingItem() && mc.player.getActiveItem().getItem().getUseAction(mc.player.getActiveItem()) == BLOCK;
+    if (blocking && unpressShield.getValue())
+        sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
 
-        boolean sprint = Core.serverSprint;
-        if (sprint && dropSprint.getValue())
-            disableSprint();
+    boolean sprint = Core.serverSprint;
 
-        if (rotationMode.is(Mode.Grim))
-            sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), rotationYaw, rotationPitch, mc.player.isOnGround()));
 
-        return new boolean[]{blocking, sprint};
+    if (rotationMode.is(Mode.Grim))
+        sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), rotationYaw, rotationPitch, mc.player.isOnGround()));
+
+    return new boolean[]{blocking, sprint};
     }
 
     public void postAttack(boolean block, boolean sprint) {
-        if (sprint && returnSprint.getValue() && dropSprint.getValue())
-            enableSprint();
 
-        if (block && unpressShield.getValue())
-            sendSequencedPacket(id -> new PlayerInteractItemC2SPacket(Hand.OFF_HAND, id, rotationYaw, rotationPitch));
+    if (block && unpressShield.getValue())
+        sendSequencedPacket(id -> new PlayerInteractItemC2SPacket(Hand.OFF_HAND, id, rotationYaw, rotationPitch));
 
-        if (rotationMode.is(Mode.Grim))
-            sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround()));
+    if (rotationMode.is(Mode.Grim))
+        sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround()));
     }
 
     private void disableSprint() {
@@ -322,7 +320,7 @@ public class Aura extends Module {
     }
 
     private int getHitTicks() {
-        // [POLAR BYPASS] - Gaussian benzeri varyans ile attack interval check engeli
+        
         if (oldDelay.getValue().isEnabled()) {
             return 1 + (int)(20f / random(minCPS.getValue(), maxCPS.getValue()));
         }
@@ -378,8 +376,11 @@ public class Aura extends Module {
             if (minCPS.getValue() > maxCPS.getValue())
                 minCPS.setValue(maxCPS.getValue());
 
-        if (target != null && pullDown.getValue() && (mc.player.hasStatusEffect(StatusEffects.JUMP_BOOST) || !onlyJumpBoost.getValue()))
-            mc.player.addVelocity(0f, -pullValue.getValue() / 1000f, 0f);
+        if (target != null && pullDown.getValue() && (mc.player.hasStatusEffect(StatusEffects.JUMP_BOOST) || !onlyJumpBoost.getValue())) {
+    if (mc.player.getVelocity().y < 0) {
+        mc.player.setVelocity(mc.player.getVelocity().x, mc.player.getVelocity().y - 0.002, mc.player.getVelocity().z);
+    }
+        }
     }
 
     @EventHandler
@@ -422,54 +423,51 @@ public class Aura extends Module {
     }
 
     private boolean autoCrit() {
-        boolean reasonForSkipCrit =
-                !smartCrit.getValue().isEnabled()
-                        || mc.player.getAbilities().flying
-                        || (mc.player.isFallFlying() || ModuleManager.elytraPlus.isEnabled())
-                        || mc.player.hasStatusEffect(StatusEffects.BLINDNESS)
-                        || mc.player.hasStatusEffect(StatusEffects.SLOW_FALLING)
-                        || Managers.PLAYER.isInWeb();
+    boolean reasonForSkipCrit =
+            !smartCrit.getValue().isEnabled()
+                    || mc.player.getAbilities().flying
+                    || (mc.player.isFallFlying() || ModuleManager.elytraPlus.isEnabled())
+                    || mc.player.hasStatusEffect(StatusEffects.BLINDNESS)
+                    || mc.player.hasStatusEffect(StatusEffects.SLOW_FALLING)
+                    || Managers.PLAYER.isInWeb();
 
-        if (hitTicks > 0)
-            return false;
+    if (hitTicks > 0)
+        return false;
 
-        if (pauseInInventory.getValue() && Managers.PLAYER.inInventory)
-            return false;
+    if (pauseInInventory.getValue() && Managers.PLAYER.inInventory)
+        return false;
 
-        if (getAttackCooldown() < attackCooldown.getValue() && !oldDelay.getValue().isEnabled())
-            return false;
+    if (getAttackCooldown() < attackCooldown.getValue() && !oldDelay.getValue().isEnabled())
+        return false;
 
-        if (ModuleManager.criticals.isEnabled() && ModuleManager.criticals.mode.is(Criticals.Mode.Grim))
-            return true;
-
-        boolean mergeWithTargetStrafe = !ModuleManager.targetStrafe.isEnabled() || !ModuleManager.targetStrafe.jump.getValue();
-        boolean mergeWithSpeed = !ModuleManager.speed.isEnabled() || mc.player.isOnGround();
-
-        if (!mc.options.jumpKey.isPressed() && mergeWithTargetStrafe && mergeWithSpeed && !onlySpace.getValue() && !autoJump.getValue())
-            return true;
-
-        if (mc.player.isInLava() || mc.player.isSubmergedInWater())
-            return true;
-
-        if (!mc.options.jumpKey.isPressed() && isAboveWater())
-            return true;
-
-        // я хз почему оно не критует когда фд больше 1.14
-        if (mc.player.fallDistance > 1 && mc.player.fallDistance < 1.14)
-            return false;
-
-        if (!reasonForSkipCrit) {
-            // [POLAR BYPASS] - Fall distance'a küçük noise ekle, Polar pattern check engeli
-            float fdNoise = random(0.0f, 0.08f);
-            float targetFd = (shouldRandomizeFallDistance() ? MathUtility.random(0.15f, 0.7f) : critFallDistance.getValue()) + fdNoise;
-            return !mc.player.isOnGround() && mc.player.fallDistance > targetFd;
-        }
+    if (ModuleManager.criticals.isEnabled() && ModuleManager.criticals.mode.is(Criticals.Mode.Grim))
         return true;
+
+    boolean mergeWithTargetStrafe = !ModuleManager.targetStrafe.isEnabled() || !ModuleManager.targetStrafe.jump.getValue();
+    boolean mergeWithSpeed = !ModuleManager.speed.isEnabled() || mc.player.isOnGround();
+
+    if (!mc.options.jumpKey.isPressed() && mergeWithTargetStrafe && mergeWithSpeed && !onlySpace.getValue() && !autoJump.getValue())
+        return true;
+
+    if (mc.player.isInLava() || mc.player.isSubmergedInWater())
+        return true;
+
+    if (!mc.options.jumpKey.isPressed() && isAboveWater())
+        return true;
+
+    if (mc.player.fallDistance > 1 && mc.player.fallDistance < 1.14)
+        return false;
+
+    if (!reasonForSkipCrit) {
+        float fdNoise = random(0.0f, 0.08f);
+        float targetFd = (shouldRandomizeFallDistance() ? MathUtility.random(0.15f, 0.7f) : critFallDistance.getValue()) + fdNoise;
+        return !mc.player.isOnGround() && mc.player.fallDistance > targetFd;
+    }
+    return true;
     }
 
-    // [POLAR BYPASS] ShieldBreaker - tick-spread slot switch, no phantom CloseHandledScreen
-    private boolean shieldBreaker(boolean instant) { //todo - Actual value of parameter 'instant' is always 'false'
-        // Pending restore: hotbar slot restore'u bir tick sonraya yay
+
+    private boolean shieldBreaker(boolean instant) {
         if (shieldBreakerPendingSlot != -1) {
             if (shieldBreakerDelayTick-- <= 0) {
                 sendPacket(new UpdateSelectedSlotC2SPacket(shieldBreakerRestoreSlot));
