@@ -18,7 +18,8 @@ public class TickShift extends Module {
 
     @EventHandler
     public void onUpdate(PlayerUpdateEvent e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
+        
         if (mc.options.forwardKey.isPressed() && !shifting && mc.player.isOnGround()) {
             shifting = true;
             ticks = burstTicks.getValue();
