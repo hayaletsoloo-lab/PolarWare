@@ -15,7 +15,7 @@ public class VClip extends Module {
 
     @EventHandler
     public void onUpdate(PlayerUpdateEvent e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
         if (mc.options.jumpKey.isPressed() && mc.options.sneakKey.isPressed()) {
             sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + distance.getValue(), mc.player.getZ(), false));
             sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + distance.getValue(), mc.player.getZ(), true));
