@@ -26,7 +26,7 @@ public class Velocity extends Module {
 
     @EventHandler
     public void onPacketReceive(PacketEvent.Receive e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
         if (onlyAura.getValue() && !ModuleManager.aura.isEnabled()) return;
 
         if (e.getPacket() instanceof EntityVelocityUpdateS2CPacket pac) {
@@ -74,9 +74,9 @@ public class Velocity extends Module {
                     ((IExplosionS2CPacket) explosion).setMotionZ(0);
                 }
                 case Vulcan -> {
-                    ((IExplosionS2CPacket) explosion).setMotionX(((IExplosionS2CPacket) explosion).getMotionX() * 0.35);
-                    ((IExplosionS2CPacket) explosion).setMotionY(((IExplosionS2CPacket) explosion).getMotionY() * 0.35);
-                    ((IExplosionS2CPacket) explosion).setMotionZ(((IExplosionS2CPacket) explosion).getMotionZ() * 0.35);
+                    ((IExplosionS2CPacket) explosion).setMotionX((float) (((IExplosionS2CPacket) explosion).getMotionX() * 0.35));
+                    ((IExplosionS2CPacket) explosion).setMotionY((float) (((IExplosionS2CPacket) explosion).getMotionY() * 0.35));
+                    ((IExplosionS2CPacket) explosion).setMotionZ((float) (((IExplosionS2CPacket) explosion).getMotionZ() * 0.35));
                 }
             }
         }
@@ -84,7 +84,7 @@ public class Velocity extends Module {
 
     @EventHandler
     public void onUpdate(PlayerUpdateEvent e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
 
         if (shouldJump) {
             if (mc.player.isOnGround()) {
