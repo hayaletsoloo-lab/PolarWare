@@ -264,6 +264,12 @@ public class ModuleManager implements IManager {
     public static ESP esp = new ESP();
     public static RPC rpc = new RPC();
 
+    public static Backtrack backtrack = new Backtrack();
+    public static SilentPearl silentPearl = new SilentPearl();
+    public static VClip vClip = new VClip();
+    public static FakeLag fakeLag = new FakeLag();
+    public static InstantTotem instantTotem = new InstantTotem();
+
     public ModuleManager() {
         for (Field field : getClass().getDeclaredFields()) {
             if (Module.class.isAssignableFrom(field.getType())) {
