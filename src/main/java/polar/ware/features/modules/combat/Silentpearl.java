@@ -19,7 +19,7 @@ public class SilentPearl extends Module {
 
     @EventHandler
     public void onUpdate(PlayerUpdateEvent e) {
-        if (nullCheck() || mc.currentScreen != null) return;
+        if (fullNullCheck() || mc.currentScreen != null) return;
         if (timer > 0) { timer--; return; }
         if (!mc.options.useKey.isPressed()) return;
 
