@@ -17,10 +17,18 @@ public class Backtrack extends Module {
 
     @EventHandler
     public void onPacketReceive(PacketEvent.Receive e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
         if (e.getPacket() instanceof EntityPositionS2CPacket || e.getPacket() instanceof EntityS2CPacket) {
             e.cancel();
-            Managers.ASYNC.run(() -> mc.executeSync(() -> e.getPacket().apply(mc.getNetworkHandler())), delay.getValue());
+            Managers.ASYNC.run(() -> mc.executeSync(() -> {
+                if (mc.getNetworkHandler() != null) {
+                    if (e.getPacket() instanceof EntityPositionS2CPacket pac) {
+                        pac.apply(mc.getNetworkHandler());
+                    } else if (e.getPacket() instanceof EntityS2CPacket pac) {
+                        pac.apply(mc.getNetworkHandler());
+                    }
+                }
+            }), delay.getValue());
         }
     }
 }
