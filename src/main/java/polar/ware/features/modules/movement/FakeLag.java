@@ -16,7 +16,7 @@ public class FakeLag extends Module {
 
     @EventHandler
     public void onPacketSend(PacketEvent.Send e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
         if (e.getPacket() instanceof PlayerMoveC2SPacket && lagging) {
             e.cancel();
         }
@@ -24,7 +24,7 @@ public class FakeLag extends Module {
 
     @EventHandler
     public void onUpdate(polar.ware.events.impl.PlayerUpdateEvent e) {
-        if (nullCheck()) return;
+        if (fullNullCheck()) return;
         if (mc.player.hurtTime == 9 && !lagging) {
             lagging = true;
             new Thread(() -> {
