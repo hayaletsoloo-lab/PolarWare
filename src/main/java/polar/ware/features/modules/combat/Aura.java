@@ -341,6 +341,10 @@ public void onSync(EventSync e) {
     if (!haveWeapon())
         return;
 
+    if (target != null && rotationMode.getValue() != Mode.None && rotationMode.getValue() != Mode.Grim) {
+        sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(AimDrift.yaw, AimDrift.pitch, mc.player.isOnGround()));
+    }
+
     if (oldDelay.getValue().isEnabled() && minCPS.getValue() > maxCPS.getValue())
         minCPS.setValue(maxCPS.getValue());
 
