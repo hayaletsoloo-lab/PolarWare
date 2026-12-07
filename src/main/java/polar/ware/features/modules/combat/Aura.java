@@ -193,6 +193,7 @@ public void auraLogic() {
     }
 
     boolean isCritting = autoCrit();
+    calcRotations(isCritting);
     boolean readyForAttack = isCritting && (lookingAtHitbox || skipRayTraceCheck());
 
     if (readyForAttack) {
