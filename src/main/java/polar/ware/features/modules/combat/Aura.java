@@ -753,3 +753,31 @@ private boolean autoCrit() {
     public enum AccelerateOnHit { Off, Yaw, Pitch, Both }
     public enum WallsBypass { Off, V1, V2 }
 }
+
+
+public static class Position {
+    private double x, y, z;
+    private int ticks;
+
+    public Position(double x, double y, double z) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
+
+    public boolean shouldRemove() {
+        return ticks++ > ModuleManager.aura.backTicks.getValue();
+    }
+
+    public double getX() {
+        return x;
+    }
+
+    public double getY() {
+        return y;
+    }
+
+    public double getZ() {
+        return z;
+    }
+}
