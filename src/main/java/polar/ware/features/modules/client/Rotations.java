@@ -54,21 +54,6 @@ public class Rotations extends Module {
     }
 
     public void modifyVelocity(EventPlayerTravel e) {
-        if (ModuleManager.aura.isEnabled() && ModuleManager.aura.target != null && ModuleManager.aura.rotationMode.not(Aura.Mode.None)
-                && ModuleManager.aura.elytraTarget.getValue() && Managers.PLAYER.ticksElytraFlying > 5) {
-            if (e.isPre()) {
-                prevYaw = mc.player.getYaw();
-                prevPitch = mc.player.getPitch();
-
-                mc.player.setYaw(getTargetYaw());
-                mc.player.setPitch(AimDrift.pitch);
-            } else {
-                mc.player.setYaw(prevYaw);
-                mc.player.setPitch(prevPitch);
-            }
-            return;
-        }
-
         if (moveFix.getValue() == MoveFix.Focused && !Float.isNaN(getTargetYaw()) && !mc.player.isRiding()) {
             if (e.isPre()) {
                 prevYaw = mc.player.getYaw();
