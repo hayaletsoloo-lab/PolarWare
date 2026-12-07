@@ -343,6 +343,9 @@ public void onSync(EventSync e) {
 
     if (target != null && rotationMode.getValue() != Mode.None && rotationMode.getValue() != Mode.Grim) {
         sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(AimDrift.yaw, AimDrift.pitch, mc.player.isOnGround()));
+        
+        mc.player.headYaw = AimDrift.yaw;
+        mc.player.bodyYaw = AimDrift.yaw;
     }
 
     if (oldDelay.getValue().isEnabled() && minCPS.getValue() > maxCPS.getValue())
