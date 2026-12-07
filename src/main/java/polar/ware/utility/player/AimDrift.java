@@ -107,29 +107,5 @@ public class AimDrift {
 
         yaw = (float) (yaw - (yaw - MathHelper.wrapDegrees(targetYaw)) % gcdFix);
         pitch = (float) (pitch - (pitch - targetPitch) % gcdFix);
-        
-        fixMovement(yaw);
-    }
-
-    private static void fixMovement(float fixYaw) {
-        if (mc.player == null) return;
-        
-        float delta = fixYaw - mc.player.getYaw();
-        if (delta == 0) return;
-        
-        float forward = mc.player.input.movementForward;
-        float strafe = mc.player.input.movementSideways;
-        
-        if (forward == 0 && strafe == 0) return;
-        
-        float angle = (float) Math.toRadians(delta);
-        float cos = MathHelper.cos(angle);
-        float sin = MathHelper.sin(angle);
-        
-        float newForward = forward * cos - strafe * sin;
-        float newStrafe = forward * sin + strafe * cos;
-        
-        mc.player.input.movementForward = newForward;
-        mc.player.input.movementSideways = newStrafe;
     }
 }
