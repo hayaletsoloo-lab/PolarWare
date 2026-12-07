@@ -6,7 +6,6 @@
   "client": [
     "MixinAura",
     "MixinAttack",
-    "MixinRotation",
     "JsonEffectGlShaderMixin",
     "MixinArmorFeatureRenderer",
     "MixinBackgroundRenderer",
