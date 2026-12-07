@@ -25,7 +25,7 @@ public class MixinFireWorkEntity {
                 && ModuleManager.aura.target != null && shooter == mc.player && ModuleManager.aura.elytraTarget.getValue()) {
 
           //  float[] nonLimitedRotation = PlayerManager.calcAngle(ModuleManager.aura.target.getEyePos().add(0, 0.5, 0));
-            return Managers.PLAYER.getRotationVector(ModuleManager.aura.rotationPitch, ModuleManager.aura.rotationYaw);
+            return Managers.PLAYER.getRotationVector(polar.ware.utility.player.AimDrift.pitch, polar.ware.utility.player.AimDrift.yaw);
         }
         return shooter.getRotationVector();
     }
