@@ -1,6 +1,6 @@
 package polar.ware.injection;
 
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -30,24 +30,19 @@ public class MixinAttack {
                 int axeSlot = findAxeSlot(player);
                 if (axeSlot != -1) {
                     int currentSlot = player.getInventory().selectedSlot;
+                    MinecraftClient mc = MinecraftClient.getInstance();
                     
-                    if (axeSlot != currentSlot) {
-                        // Manipülatör: Baltaya geç
-                        player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(axeSlot));
-                        
-                        // Vuruşu yap
-                        player.networkHandler.sendPacket(new PlayerInteractEntityC2SPacket(target, player.isSneaking(), Hand.MAIN_HAND));
-                        player.swingHand(Hand.MAIN_HAND);
-                        
-                        // Hemen kılıca geri dön (sunucu bunu 1 tick'lik bir hareket olarak görür)
-                        player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(currentSlot));
-                    } else {
-                        // Zaten elinde balta varsa direkt vur
-                        player.networkHandler.sendPacket(new PlayerInteractEntityC2SPacket(target, player.isSneaking(), Hand.MAIN_HAND));
-                        player.swingHand(Hand.MAIN_HAND);
+                    if (mc.getNetworkHandler() != null) {
+                        if (axeSlot != currentSlot) {
+                            mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(axeSlot));
+                            mc.getNetworkHandler().sendPacket(PlayerInteractEntityC2SPacket.attack(target, player.isSneaking()));
+                            player.swingHand(Hand.MAIN_HAND);
+                            mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(currentSlot));
+                        } else {
+                            mc.getNetworkHandler().sendPacket(PlayerInteractEntityC2SPacket.attack(target, player.isSneaking()));
+                            player.swingHand(Hand.MAIN_HAND);
+                        }
                     }
-                    
-                    // Vanilla vuruşu iptal et ki iki kere vurmasın ve hitler bozulmasın
                     ci.cancel();
                 }
             }
