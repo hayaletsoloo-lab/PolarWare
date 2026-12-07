@@ -24,12 +24,10 @@ import net.minecraft.item.*;
 import net.minecraft.network.packet.c2s.play.*;
 import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.*;
 import org.jetbrains.annotations.NotNull;
 import polar.ware.PolarWare;
-import polar.ware.core.Core;
 import polar.ware.core.Managers;
 import polar.ware.core.manager.client.ModuleManager;
 import polar.ware.events.impl.EventSync;
@@ -45,6 +43,7 @@ import polar.ware.setting.impl.SettingGroup;
 import polar.ware.utility.Timer;
 import polar.ware.utility.interfaces.IOtherClientPlayerEntity;
 import polar.ware.utility.math.MathUtility;
+import polar.ware.utility.player.AimDrift;
 import polar.ware.utility.player.InteractionUtility;
 import polar.ware.utility.player.InventoryUtility;
 import polar.ware.utility.player.PlayerUtility;
@@ -56,7 +55,6 @@ import polar.ware.utility.render.animation.CaptureMark;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static net.minecraft.util.UseAction.BLOCK;
@@ -70,9 +68,9 @@ public class Aura extends Module {
     public final Setting<Float> elytraAttackRange = new Setting<>("ElytraRange", 30f, 1f, 100f, v -> elytra.getValue());
     public final Setting<Float> elytraWallRange = new Setting<>("ElytraThroughWallsRange", 30f, 0f, 100f, v -> elytra.getValue());
     public final Setting<WallsBypass> wallsBypass = new Setting<>("WallsBypass", WallsBypass.Off, v -> getWallRange() > 0);
+    public final Setting<Integer> fov = new Setting<>("FOV", 180, 1, 180);
     public final Setting<Mode> rotationMode = new Setting<>("RotationMode", Mode.Track);
     public final Setting<Integer> interactTicks = new Setting<>("InteractTicks", 3, 1, 10, v -> rotationMode.getValue() == Mode.Interact);
-    public final Setting<Integer> fov = new Setting<>("FOV", 180, 1, 180);
     public final Setting<Switch> switchMode = new Setting<>("AutoWeapon", Switch.None);
     public final Setting<Boolean> onlyWeapon = new Setting<>("OnlyWeapon", false, v -> switchMode.getValue() != Switch.Silent);
     public final Setting<BooleanSettingGroup> smartCrit = new Setting<>("SmartCrit", new BooleanSettingGroup(true));
@@ -148,28 +146,14 @@ public class Aura extends Module {
     public static Entity target;
     private Entity lastTarget = null;
 
-    public float rotationYaw;
-    public float rotationPitch;
     public float pitchAcceleration = 1f;
 
     private int hitTicks;
     private int trackticks;
     private boolean lookingAtHitbox;
 
-    private int shieldBreakerPendingSlot = -1;
-    private int shieldBreakerRestoreSlot = -1;
-    private int shieldBreakerDelayTick = 0;
-
     private final Timer delayTimer = new Timer();
     private final Timer pauseTimer = new Timer();
-    private final Random randomGen = new Random();
-
-    private final float[] px = new float[4];
-    private final float[] py = new float[4];
-    private final float[] pz = new float[4];
-    private float t;
-    private float step = 0.08f;
-    private final float VERTICAL_CENTER = 0.68f;
 
     public Box resolvedBox;
     static boolean wasTargeted = false;
@@ -178,11 +162,11 @@ public class Aura extends Module {
         super("Aura", Category.COMBAT);
     }
 
-private float getRange() {
+public float getRange() {
     return elytra.getValue() && mc.player.isFallFlying() ? elytraAttackRange.getValue() : attackRange.getValue();
 }
 
-private float getWallRange() {
+public float getWallRange() {
     return elytra.getValue() && mc.player != null && mc.player.isFallFlying() ? elytraWallRange.getValue() : wallRange.getValue();
 }
 
@@ -206,20 +190,9 @@ public void auraLogic() {
     }
 
     boolean isCritting = autoCrit();
-    boolean readyForAttack;
-
-    if (grimRayTrace.getValue()) {
-        readyForAttack = isCritting && (lookingAtHitbox || skipRayTraceCheck());
-        calcRotations(isCritting);
-    } else {
-        calcRotations(isCritting);
-        readyForAttack = isCritting && (lookingAtHitbox || skipRayTraceCheck());
-    }
+    boolean readyForAttack = isCritting && (lookingAtHitbox || skipRayTraceCheck());
 
     if (readyForAttack) {
-        if (shieldBreaker(false))
-            return;
-
         boolean[] playerState = preAttack();
         if (!(target instanceof PlayerEntity pl) || !(pl.isUsingItem() && pl.getOffHandStack().getItem() == Items.SHIELD) || ignoreShield.getValue())
             attack();
@@ -287,7 +260,7 @@ public void postAttack(boolean block, boolean canStartSprint) {
     }
 
     if (block && unpressShield.getValue())
-        sendSequencedPacket(id -> new PlayerInteractItemC2SPacket(Hand.OFF_HAND, id, rotationYaw, rotationPitch));
+        sendSequencedPacket(id -> new PlayerInteractItemC2SPacket(Hand.OFF_HAND, id, AimDrift.yaw, AimDrift.pitch));
 }
 
 public void resolvePlayers() {
@@ -364,14 +337,6 @@ public void onSync(EventSync e) {
     if (!haveWeapon())
         return;
 
-    if (target != null) {
-        mc.player.setYaw(rotationYaw);
-        mc.player.setPitch(rotationPitch);
-    } else {
-        rotationYaw = mc.player.getYaw();
-        rotationPitch = mc.player.getPitch();
-    }
-
     if (oldDelay.getValue().isEnabled() && minCPS.getValue() > maxCPS.getValue())
         minCPS.setValue(maxCPS.getValue());
 
@@ -382,103 +347,57 @@ public void onSync(EventSync e) {
     }
 }
 
-@EventHandler
-public void onPacketSend(PacketEvent.@NotNull Send e) {
-    if (e.getPacket() instanceof PlayerInteractEntityC2SPacket pie && Criticals.getInteractType(pie) != Criticals.InteractType.ATTACK && target != null)
-        e.cancel();
-}
-
-@EventHandler
-public void onPacketReceive(PacketEvent.@NotNull Receive e) {
-    if (e.getPacket() instanceof EntityStatusS2CPacket status)
-        if (status.getStatus() == 30 && status.getEntity(mc.world) != null && target != null && status.getEntity(mc.world) == target)
-            Managers.NOTIFICATION.publicity("Aura", isRu() ? ("Успешно сломали щит игроку " + target.getName().getString()) : ("Succesfully destroyed " + target.getName().getString() + "'s shield"), 2, Notification.Type.SUCCESS);
-
-    if (e.getPacket() instanceof PlayerPositionLookS2CPacket && tpDisable.getValue())
-        disable(isRu() ? "Отключаю из-за телепортации!" : "Disabling due to tp!");
-
-    if (e.getPacket() instanceof EntityStatusS2CPacket pac && pac.getStatus() == 3 && pac.getEntity(mc.world) == mc.player && deathDisable.getValue())
-        disable(isRu() ? "Отключаю из-за смерти!" : "Disabling due to death!");
-}
-
-@Override
-public void onEnable() {
-    target = null;
-    lastTarget = null;
-    lookingAtHitbox = false;
-    rotationYaw = mc.player.getYaw();
-    rotationPitch = mc.player.getPitch();
-    delayTimer.reset();
-    shieldBreakerPendingSlot = -1;
-    shieldBreakerRestoreSlot = -1;
-    shieldBreakerDelayTick = 0;
-    resetSpread();
-}
-
-private boolean autoCrit() {
-    if (hitTicks > 0) return false;
-    if (pauseInInventory.getValue() && Managers.PLAYER.inInventory) return false;
-
-    boolean restrict = mc.player.hasStatusEffect(StatusEffects.BLINDNESS)
-            || mc.player.hasStatusEffect(StatusEffects.LEVITATION)
-            || mc.player.hasStatusEffect(StatusEffects.SLOW_FALLING)
-            || mc.player.isInLava()
-            || mc.player.inPowderSnow
-            || mc.player.isClimbing()
-            || mc.player.hasVehicle()
-            || mc.player.getAbilities().flying
-            || (mc.player.isTouchingWater() && !mc.options.jumpKey.isPressed())
-            || Managers.PLAYER.isInWeb();
-
-    if (System.currentTimeMillis() < 0L || (!(mc.player.getMainHandStack().isOf(Items.MACE)) && getAttackCooldown() < attackCooldown.getValue() && !oldDelay.getValue().isEnabled())) {
-        return false;
+    @EventHandler
+    public void onPacketSend(PacketEvent.@NotNull Send e) {
+        if (e.getPacket() instanceof PlayerInteractEntityC2SPacket pie && Criticals.getInteractType(pie) != Criticals.InteractType.ATTACK && target != null)
+            e.cancel();
     }
 
-    boolean needSpace = onlySpace.getValue() && mc.player.isOnGround() && !mc.options.jumpKey.isPressed();
+    @EventHandler
+    public void onPacketReceive(PacketEvent.@NotNull Receive e) {
+        if (e.getPacket() instanceof EntityStatusS2CPacket status)
+            if (status.getStatus() == 30 && status.getEntity(mc.world) != null && target != null && status.getEntity(mc.world) == target)
+                Managers.NOTIFICATION.publicity("Aura", isRu() ? ("Успешно сломали щит игроку " + target.getName().getString()) : ("Succesfully destroyed " + target.getName().getString() + "'s shield"), 2, Notification.Type.SUCCESS);
 
-    if (smartCrit.getValue().isEnabled() && !restrict) {
-        return needSpace || (!mc.player.isOnGround() && mc.player.fallDistance > 0.0f);
+        if (e.getPacket() instanceof PlayerPositionLookS2CPacket && tpDisable.getValue())
+            disable(isRu() ? "Отключаю из-за телепортации!" : "Disabling due to tp!");
+
+        if (e.getPacket() instanceof EntityStatusS2CPacket pac && pac.getStatus() == 3 && pac.getEntity(mc.world) == mc.player && deathDisable.getValue())
+            disable(isRu() ? "Отключаю из-за смерти!" : "Disabling due to death!");
     }
-    return true;
-}
 
-    private boolean shieldBreaker(boolean instant) {
-        if (shieldBreakerPendingSlot != -1) {
-            if (shieldBreakerDelayTick-- <= 0) {
-                sendPacket(new UpdateSelectedSlotC2SPacket(shieldBreakerRestoreSlot));
-                shieldBreakerPendingSlot = -1;
-                shieldBreakerRestoreSlot = -1;
-            }
-            return true;
-        }
+    @Override
+    public void onEnable() {
+        target = null;
+        lastTarget = null;
+        lookingAtHitbox = false;
+        delayTimer.reset();
+    }
 
-        int axeSlot = InventoryUtility.getAxe().slot();
-        if (axeSlot == -1) return false;
-        if (!shieldBreaker.getValue()) return false;
-        if (!(target instanceof PlayerEntity)) return false;
-        if (!((PlayerEntity) target).isUsingItem() && !instant) return false;
-        if (((PlayerEntity) target).getOffHandStack().getItem() != Items.SHIELD
-                && ((PlayerEntity) target).getMainHandStack().getItem() != Items.SHIELD)
+    private boolean autoCrit() {
+        if (hitTicks > 0) return false;
+        if (pauseInInventory.getValue() && Managers.PLAYER.inInventory) return false;
+
+        boolean restrict = mc.player.hasStatusEffect(StatusEffects.BLINDNESS)
+                || mc.player.hasStatusEffect(StatusEffects.LEVITATION)
+                || mc.player.hasStatusEffect(StatusEffects.SLOW_FALLING)
+                || mc.player.isInLava()
+                || mc.player.inPowderSnow
+                || mc.player.isClimbing()
+                || mc.player.hasVehicle()
+                || mc.player.getAbilities().flying
+                || (mc.player.isTouchingWater() && !mc.options.jumpKey.isPressed())
+                || Managers.PLAYER.isInWeb();
+
+        if (System.currentTimeMillis() < 0L || (!(mc.player.getMainHandStack().isOf(Items.MACE)) && getAttackCooldown() < attackCooldown.getValue() && !oldDelay.getValue().isEnabled())) {
             return false;
-
-        int currentSlot = mc.player.getInventory().selectedSlot;
-
-        if (axeSlot >= 9) {
-            mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, axeSlot, currentSlot, SlotActionType.SWAP, mc.player);
-            mc.interactionManager.attackEntity(mc.player, target);
-            swingHand();
-            mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, axeSlot, currentSlot, SlotActionType.SWAP, mc.player);
-        } else {
-            sendPacket(new UpdateSelectedSlotC2SPacket(axeSlot));
-            mc.interactionManager.attackEntity(mc.player, target);
-            swingHand();
-            
-            shieldBreakerPendingSlot = axeSlot;
-            shieldBreakerRestoreSlot = currentSlot;
-            shieldBreakerDelayTick = (int) random(1, 2);
         }
 
-        hitTicks = (int) random(9, 12);
+        boolean needSpace = onlySpace.getValue() && mc.player.isOnGround() && !mc.options.jumpKey.isPressed();
+
+        if (smartCrit.getValue().isEnabled() && !restrict) {
+            return needSpace || (!mc.player.isOnGround() && mc.player.fallDistance > 0.0f);
+        }
         return true;
     }
 
@@ -512,99 +431,6 @@ private boolean autoCrit() {
         if (skipEntity(target)) target = null;
     }
 
-    private void resetSpread() {
-        for (int i = 0; i < 4; i++) {
-            px[i] = (float) (randomGen.nextGaussian() * 0.15f);
-            py[i] = (float) (randomGen.nextGaussian() * 0.15f);
-            pz[i] = (float) (randomGen.nextGaussian() * 0.15f);
-        }
-        t = 0f;
-    }
-
-    private void calcRotations(boolean ready) {
-        if (target == null) return;
-        
-        if (target != lastTarget) {
-            resetSpread();
-            lastTarget = target;
-        }
-
-        if (ready) {
-            trackticks = (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-0.25, 0.0, -0.25).offset(0.0, 1, 0.0)).iterator().hasNext() ? 1 : 3);
-        } else if (trackticks > 0) {
-            trackticks--;
-        }
-
-        Vec3d basePos = new Vec3d(target.getX(), target.getY() + (target.getHeight() * VERTICAL_CENTER), target.getZ());
-
-        if (!legitRotation.getValue()) {
-            Vec3d eye = mc.player.getEyePos();
-            double dx = basePos.x - eye.x;
-            double dy = basePos.y - eye.y;
-            double dz = basePos.z - eye.z;
-            rotationYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
-            rotationPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-            return;
-        }
-
-        t += step;
-        if (t >= 1.0f) {
-            t = 0f;
-            step = 0.05f + (randomGen.nextFloat() * 0.05f); 
-            for (int i = 0; i < 4; i++) {
-                px[i] = (float) (randomGen.nextGaussian() * 0.15f);
-                py[i] = (float) (randomGen.nextGaussian() * 0.15f);
-                pz[i] = (float) (randomGen.nextGaussian() * 0.15f);
-            }
-        }
-
-        float currentSpread = spread.getValue();
-        float cooldown = mc.player.getAttackCooldownProgress(0.5f);
-        
-        if (cooldown > 0.85f || ready) {
-            currentSpread *= 0.2f; 
-        }
-
-        float[] currentOffsets = new float[3];
-        for (int i = 0; i < 3; i++) {
-            currentOffsets[i] = MathHelper.lerp(t, px[i], px[i+1]);
-        }
-
-        double finalX = basePos.x + (currentOffsets[0] * currentSpread);
-        double finalY = basePos.y + (currentOffsets[1] * currentSpread);
-        double finalZ = basePos.z + (currentOffsets[2] * currentSpread);
-
-        Vec3d eye = mc.player.getEyePos();
-        double dx = finalX - eye.x;
-        double dy = finalY - eye.y;
-        double dz = finalZ - eye.z;
-
-        float targetYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
-        float targetPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-
-        float yawDiff = MathHelper.wrapDegrees(targetYaw - rotationYaw);
-        float pitchDiff = targetPitch - rotationPitch;
-
-        float yawStep = MathHelper.clamp(yawDiff, -maxYawStep.getValue(), maxYawStep.getValue());
-        float pitchStep = MathHelper.clamp(pitchDiff, -maxPitchStep.getValue(), maxPitchStep.getValue());
-
-        rotationYaw += yawStep;
-        rotationPitch = MathHelper.clamp(rotationPitch + pitchStep, -90.0f, 90.0f);
-
-        double sens = mc.options.getMouseSensitivity().getValue();
-        double f = sens * 0.6 + 0.2;
-        double gcdFix = Math.pow(f, 3.0) * (8.0 / 3.0);
-        
-        rotationYaw = (float) (rotationYaw - (rotationYaw - MathHelper.wrapDegrees(targetYaw)) % gcdFix);
-        rotationPitch = (float) (rotationPitch - (rotationPitch - targetPitch) % gcdFix);
-
-        if (!ModuleManager.rotations.equals(this)) {
-            ModuleManager.rotations.fixRotation = rotationYaw;
-        }
-        
-        lookingAtHitbox = Managers.PLAYER.checkRtx(rotationYaw, rotationPitch, getRange(), getWallRange(), rayTrace.getValue());
-    }
-
     public void onRender3D(MatrixStack stack) {
         if (!haveWeapon() || target == null) return;
         if ((resolver.is(Resolver.BackTrack) || resolverVisualisation.getValue()) && resolvedBox != null)
@@ -618,8 +444,8 @@ private boolean autoCrit() {
         }
 
         if (clientLook.getValue()) {
-            mc.player.setYaw((float) Render2DEngine.interpolate(mc.player.prevYaw, rotationYaw, Render3DEngine.getTickDelta()));
-            mc.player.setPitch((float) Render2DEngine.interpolate(mc.player.prevPitch, rotationPitch, Render3DEngine.getTickDelta()));
+            mc.player.setYaw((float) Render2DEngine.interpolate(mc.player.prevYaw, AimDrift.yaw, Render3DEngine.getTickDelta()));
+            mc.player.setPitch((float) Render2DEngine.interpolate(mc.player.prevPitch, AimDrift.pitch, Render3DEngine.getTickDelta()));
         }
     }
 
@@ -755,32 +581,22 @@ private boolean autoCrit() {
     public enum AccelerateOnHit { Off, Yaw, Pitch, Both }
     public enum WallsBypass { Off, V1, V2 }
 
+    public static class Position {
+        private double x, y, z;
+        private int ticks;
 
-
-public static class Position {
-    private double x, y, z;
-    private int ticks;
-
-    public Position(double x, double y, double z) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
-    }
-
-    public boolean shouldRemove() {
-        return ticks++ > ModuleManager.aura.backTicks.getValue();
-    }
-
-    public double getX() {
-        return x;
-    }
-
-    public double getY() {
-        return y;
-    }
-
-    public double getZ() {
-    return z;
+        public Position(double x, double y, double z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
         }
+
+        public boolean shouldRemove() {
+            return ticks++ > ModuleManager.aura.backTicks.getValue();
+        }
+
+        public double getX() { return x; }
+        public double getY() { return y; }
+        public double getZ() { return z; }
     }
 }
