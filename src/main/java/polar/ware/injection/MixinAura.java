@@ -12,7 +12,7 @@ import polar.ware.utility.player.AimDrift;
 @Mixin(Aura.class)
 public abstract class MixinAura {
 
-    @Inject(method = "calcRotations", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "calcRotations", at = @At("HEAD"), cancellable = true, remap = false)
     private void onCalcRotations(boolean ready, CallbackInfo ci) {
         Aura aura = (Aura) (Object) this;
         
