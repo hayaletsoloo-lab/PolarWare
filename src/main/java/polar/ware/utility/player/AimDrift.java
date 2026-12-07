@@ -107,5 +107,6 @@ public class AimDrift {
 
         yaw = (float) (yaw - (yaw - MathHelper.wrapDegrees(targetYaw)) % gcdFix);
         pitch = (float) (pitch - (pitch - targetPitch) % gcdFix);
+        
     }
 }
