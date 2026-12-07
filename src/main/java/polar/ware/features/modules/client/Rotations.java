@@ -53,7 +53,7 @@ public class Rotations extends Module {
                 prevPitch = mc.player.getPitch();
 
                 mc.player.setYaw(fixRotation);
-                mc.player.setPitch(ModuleManager.aura.rotationPitch);
+                mc.player.setPitch(polar.ware.utility.player.AimDrift.pitch);
             } else {
                 mc.player.setYaw(prevYaw);
                 mc.player.setPitch(prevPitch);
