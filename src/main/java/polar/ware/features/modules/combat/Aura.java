@@ -754,7 +754,7 @@ private boolean autoCrit() {
     public enum ESP { Off, PolarWare, NurikZapen, CelkaPasta, PolarWareV2 }
     public enum AccelerateOnHit { Off, Yaw, Pitch, Both }
     public enum WallsBypass { Off, V1, V2 }
-}
+
 
 
 public static class Position {
@@ -779,8 +779,8 @@ public static class Position {
         return y;
     }
 
-            public double getZ() {
-            return z;
+    public double getZ() {
+    return z;
         }
     }
 }
