@@ -11,37 +11,45 @@ import polar.ware.events.impl.EventPlayerTravel;
 import polar.ware.features.modules.Module;
 import polar.ware.features.modules.combat.Aura;
 import polar.ware.setting.Setting;
+import polar.ware.utility.player.AimDrift;
 
 public class Rotations extends Module {
     public Rotations() {
         super("Rotations", Category.CLIENT);
     }
 
-    private final Setting<MoveFix> moveFix = new Setting<>("MoveFix", MoveFix.Off);
+    private final Setting<MoveFix> moveFix = new Setting<>("MoveFix", MoveFix.Focused);
     public final Setting<Boolean> clientLook = new Setting<>("ClientLook", false);
 
-    private enum MoveFix {
+    public enum MoveFix {
         Off, Focused, Free
     }
 
     public float fixRotation;
     private float prevYaw, prevPitch;
 
+    private float getTargetYaw() {
+        if (ModuleManager.aura != null && ModuleManager.aura.isEnabled() && ModuleManager.aura.target != null) {
+            return AimDrift.yaw;
+        }
+        return fixRotation;
+    }
+
     public void onJump(EventPlayerJump e) {
-        if (Float.isNaN(fixRotation) || moveFix.getValue() == MoveFix.Off || mc.player.isRiding())
+        if (Float.isNaN(getTargetYaw()) || moveFix.getValue() == MoveFix.Off || mc.player.isRiding())
             return;
 
         if (e.isPre()) {
             prevYaw = mc.player.getYaw();
-            mc.player.setYaw(fixRotation);
+            mc.player.setYaw(getTargetYaw());
         } else mc.player.setYaw(prevYaw);
     }
 
     public void onPlayerMove(EventFixVelocity event) {
         if (moveFix.getValue() == MoveFix.Free) {
-            if (Float.isNaN(fixRotation) || mc.player.isRiding())
+            if (Float.isNaN(getTargetYaw()) || mc.player.isRiding())
                 return;
-            event.setVelocity(fix(fixRotation, event.getMovementInput(), event.getSpeed()));
+            event.setVelocity(fix(getTargetYaw(), event.getMovementInput(), event.getSpeed()));
         }
     }
 
@@ -52,8 +60,8 @@ public class Rotations extends Module {
                 prevYaw = mc.player.getYaw();
                 prevPitch = mc.player.getPitch();
 
-                mc.player.setYaw(fixRotation);
-                mc.player.setPitch(polar.ware.utility.player.AimDrift.pitch);
+                mc.player.setYaw(getTargetYaw());
+                mc.player.setPitch(AimDrift.pitch);
             } else {
                 mc.player.setYaw(prevYaw);
                 mc.player.setPitch(prevPitch);
@@ -61,10 +69,10 @@ public class Rotations extends Module {
             return;
         }
 
-        if (moveFix.getValue() == MoveFix.Focused && !Float.isNaN(fixRotation) && !mc.player.isRiding()) {
+        if (moveFix.getValue() == MoveFix.Focused && !Float.isNaN(getTargetYaw()) && !mc.player.isRiding()) {
             if (e.isPre()) {
                 prevYaw = mc.player.getYaw();
-                mc.player.setYaw(fixRotation);
+                mc.player.setYaw(getTargetYaw());
             } else {
                 mc.player.setYaw(prevYaw);
             }
@@ -73,12 +81,12 @@ public class Rotations extends Module {
 
     public void onKeyInput(EventKeyboardInput e) {
         if (moveFix.getValue() == MoveFix.Free) {
-            if (Float.isNaN(fixRotation) || mc.player.isRiding())
+            if (Float.isNaN(getTargetYaw()) || mc.player.isRiding())
                 return;
 
             float mF = mc.player.input.movementForward;
             float mS = mc.player.input.movementSideways;
-            float delta = (mc.player.getYaw() - fixRotation) * MathHelper.RADIANS_PER_DEGREE;
+            float delta = (mc.player.getYaw() - getTargetYaw()) * MathHelper.RADIANS_PER_DEGREE;
             float cos = MathHelper.cos(delta);
             float sin = MathHelper.sin(delta);
             mc.player.input.movementSideways = Math.round(mS * cos - mF * sin);
