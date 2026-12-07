@@ -155,6 +155,9 @@ public class Aura extends Module {
     private final Timer delayTimer = new Timer();
     private final Timer pauseTimer = new Timer();
 
+    private void calcRotations(boolean ready) {
+    }
+
     public Box resolvedBox;
     static boolean wasTargeted = false;
 
