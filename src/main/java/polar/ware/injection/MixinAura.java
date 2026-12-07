@@ -25,12 +25,9 @@ public abstract class MixinAura {
                 ready
             );
             
-            aura.rotationYaw = AimDrift.yaw;
-            aura.rotationPitch = AimDrift.pitch;
-            
             aura.lookingAtHitbox = Managers.PLAYER.checkRtx(
-                aura.rotationYaw, 
-                aura.rotationPitch, 
+                AimDrift.yaw, 
+                AimDrift.pitch, 
                 aura.getRange(), 
                 aura.getWallRange(), 
                 aura.rayTrace.getValue()
