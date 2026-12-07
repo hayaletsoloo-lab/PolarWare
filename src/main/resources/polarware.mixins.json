@@ -4,6 +4,7 @@
   "package": "polar.ware.injection",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "MixinAura",
     "JsonEffectGlShaderMixin",
     "MixinArmorFeatureRenderer",
     "MixinBackgroundRenderer",
