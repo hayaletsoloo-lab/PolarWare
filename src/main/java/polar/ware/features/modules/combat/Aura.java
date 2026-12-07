@@ -782,5 +782,6 @@ public static class Position {
     public double getZ() {
         return z;
     }
-  }
+  
 }
+
